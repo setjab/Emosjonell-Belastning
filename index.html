@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fagdag – Emosjonell belastning og mestringstro</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+  body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #000;
+    font-family: 'Inter', sans-serif;
+  }
+  canvas {
+    width: 100%;
+    height: 100vh;
+    display: block;
+  }
+
+  /* Teksten midt på skjermen */
+  #welcome-text {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    color: #fff;
+    z-index: 9999;
+    pointer-events: none;
+    line-height: 1.3;
+    animation: glowPulse 5s ease-in-out infinite, floatText 8s ease-in-out infinite;
+  }
+  #welcome-text span {
+    display: block;
+    text-shadow:
+      0 0 6px #fff,
+      0 0 12px #00ffff,
+      0 0 25px #ff00ff;
+  }
+  #welcome-text span:first-child {
+    font-size: 1.6em;
+    font-weight: 700;
+  }
+  #welcome-text span:nth-child(2) {
+    font-size: 1.3em;
+  }
+  #welcome-text span:nth-child(3) {
+    font-size: 1em;
+    opacity: 0.85;
+  }
+  #welcome-text span:last-child {
+    font-size: 1.2em;
+    font-weight: 700;
+  }
+
+  @keyframes glowPulse {
+    0%, 100% {
+      opacity: 1;
+      text-shadow:
+        0 0 6px #fff,
+        0 0 12px #00ffff,
+        0 0 25px #ff00ff;
+    }
+    50% {
+      opacity: 0.8;
+      text-shadow:
+        0 0 4px #fff,
+        0 0 8px #00ffff,
+        0 0 15px #ff00ff;
+    }
+  }
+
+  @keyframes floatText {
+    0%, 100% { transform: translate(-50%, -50%) scale(1); }
+    50% { transform: translate(-50%, -52%) scale(1.03); }
+  }
+
+  /* Tema-velger nederst */
+  #theme-selector {
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    padding: 10px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 20px;
+    backdrop-filter: blur(12px);
+    display: flex;
+    gap: 12px;
+    z-index: 10;
+  }
+  .theme-swatch {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .theme-swatch:hover {
+    transform: scale(1.15);
+    box-shadow: 0 0 15px rgba(255, 255, 255, 0.5);
+  }
+  .theme-swatch.active {
+    border-color: #ffffff;
+    box-shadow: 0 0 20px #ffffff;
+  }
+  .control-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: #fff;
+  }
+  #fullscreen-btn {
+    background: linear-gradient(45deg, #ffffff, #cccccc);
+    color: #000;
+    font-size: 12px;
+    font-weight: bold;
+  }
+  #explode-btn {
+    background: linear-gradient(45deg, #ff8c00, #ff0080);
+  }
+</style>
+</head>
+<body>
+
+<!-- Lysende tekst -->
+<div id="welcome-text">
+  <span>Velkommen til Fagdagen</span>
+  <span>Emosjonell belastning og mestringstro</span>
+  <span>Psykolog</span>
+  <span>Linda Vaagan</span>
+</div>
+
+<!-- Tema-velger -->
+<div id="theme-selector">
+  <div class="theme-swatch" data-theme="nebula" style="background: linear-gradient(45deg, #00ffff, #ff1493);"></div>
+  <div class="theme-swatch" data-theme="sunset" style="background: linear-gradient(45deg, #ff8c00, #ff0080);"></div>
+  <div class="theme-swatch" data-theme="forest" style="background: linear-gradient(45deg, #00ff7f, #1e90ff);"></div>
+  <div class="theme-swatch" data-theme="aurora" style="background: linear-gradient(45deg, #00ff7f, #9932cc);"></div>
+  <div id="explode-btn" class="control-btn" title="Eksplosjon">💥</div>
+  <div id="fullscreen-btn" class="control-btn">FS</div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+let scene, camera, renderer, composer, controls, mainGroup, clock;
+let coreSphere, orbitRings, starfield;
+
+function init() {
+  clock = new THREE.Clock();
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 50000);
+  camera.position.set(0, 5, 14);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  document.body.appendChild(renderer.domElement);
+
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+
+  const renderScene = new RenderPass(scene, camera);
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.85);
+  composer = new EffectComposer(renderer);
+  composer.addPass(renderScene);
+  composer.addPass(bloomPass);
+
+  coreSphere = createSpiralSphere(5, 20000);
+  orbitRings = createOrbitRings(7.5, 6, 0.6);
+  starfield = createStarfield(8000, 50000);
+  mainGroup = new THREE.Group();
+  mainGroup.add(coreSphere);
+  mainGroup.add(orbitRings);
+  scene.add(mainGroup);
+  scene.add(starfield);
+
+  window.addEventListener('resize', onWindowResize);
+  animate();
+}
+
+function createSpiralSphere(radius, particleCount) {
+  const geometry = new THREE.BufferGeometry();
+  const positions = new Float32Array(particleCount * 3);
+  for (let i = 0; i < particleCount; i++) {
+    const i3 = i * 3;
+    const phi = Math.acos(-1 + (2 * i) / particleCount);
+    const theta = Math.sqrt(particleCount * Math.PI) * phi;
+    positions[i3] = radius * Math.cos(theta) * Math.sin(phi);
+    positions[i3 + 1] = radius * Math.sin(theta) * Math.sin(phi);
+    positions[i3 + 2] = radius * Math.cos(phi);
+  }
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const material = new THREE.PointsMaterial({ color: 0x00ffff, size: 0.03 });
+  return new THREE.Points(geometry, material);
+}
+
+function createOrbitRings(radius, count, thickness) {
+  const group = new THREE.Group();
+  for (let i = 0; i < count; i++) {
+    const particleCount = 3000;
+    const geometry = new THREE.BufferGeometry();
+    const positions = new Float32Array(particleCount * 3);
+    for (let j = 0; j < particleCount; j++) {
+      const j3 = j * 3;
+      const angle = (j / particleCount) * Math.PI * 2;
+      const radiusVariation = radius + (Math.random() - 0.5) * thickness;
+      positions[j3] = Math.cos(angle) * radiusVariation;
+      positions[j3 + 1] = (Math.random() - 0.5) * (thickness * 0.5);
+      positions[j3 + 2] = Math.sin(angle) * radiusVariation;
+    }
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const material = new THREE.PointsMaterial({ color: 0xff00ff, size: 0.02 });
+    const ring = new THREE.Points(geometry, material);
+    ring.rotation.x = Math.random() * Math.PI;
+    ring.rotation.y = Math.random() * Math.PI;
+    group.add(ring);
+  }
+  return group;
+}
+
+function createStarfield(count, spread) {
+  const geometry = new THREE.BufferGeometry();
+  const positions = [];
+  for (let i = 0; i < count; i++) {
+    positions.push((Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread);
+  }
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  const material = new THREE.PointsMaterial({ color: 0xffffff, size: 0.5 });
+  return new THREE.Points(geometry, material);
+}
+
+function onWindowResize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  mainGroup.rotation.y += 0.001;
+  composer.render();
+}
+
+init();
+</script>
+</body>
+</html>
